@@ -28,7 +28,6 @@ stages:
     jobs:
     - job: validate
       displayName: Terraform Validate
-      dependsOn: fmt
       steps:
       - task: TerraformTask@5
         inputs:
@@ -54,7 +53,6 @@ stages:
     jobs:
       - job: CodeQuality
         displayName: Code Quality
-        dependsOn: validate
         steps:
         - task: TerraformTask@5
           inputs:
@@ -71,7 +69,8 @@ stages:
           inputs:
             targetType: 'inline'
             script: |
-              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_windows_amd64.zip -OutFile tflint.zip
+              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_windows_amd64.zip -OutFile
+              tflint.zip
               Expand-Archive tflint.zip -DestinationPath tflint
               $env:Path +=
               ";$(System.DefaultWorkingDirectory)/tflint"
@@ -147,6 +146,7 @@ stages:
         displayName: Infracost Setup
     - job: run
       displayName: Infracost run
+      dependsOn: cost
       steps:
       - task: TerraformTask@5
         inputs:
