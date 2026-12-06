@@ -5,6 +5,7 @@ pr:
    include:
    - main
 variables:
+  - group: secure-connectivity-variable-group
   - name: dir
     value: $(System.DefaultWorkingDirectory)/environments
 stages:
@@ -28,7 +29,6 @@ stages:
     jobs:
     - job: validate
       displayName: Terraform Validate
-      dependsOn: fmt
       steps:
       - task: TerraformTask@5
         inputs:
@@ -54,7 +54,6 @@ stages:
     jobs:
       - job: CodeQuality
         displayName: Code Quality
-        dependsOn: validate
         steps:
         - task: TerraformTask@5
           inputs:
@@ -71,19 +70,20 @@ stages:
           inputs:
             targetType: 'inline'
             script: |
-              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_windows_amd64.zip -OutFile tflint.zip
+              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/latest/download/tflint_windows_amd64.zip -OutFile tflint.zip
               Expand-Archive tflint.zip -DestinationPath tflint
-              $env:Path +=
-              ";$(System.DefaultWorkingDirectory)/tflint"
+              $env:Path += ";$(System.DefaultWorkingDirectory)/tflint"
               tflint --version
             workingDirectory: '$(dir)/dev'
-          displayName: Tflint Install
+          displayName: tflint Install
         - task: PowerShell@2
           inputs:
             targetType: 'inline'
-            script: 'tflint  --chdir .'
-            workingDirectory: '$(dir)'
-          displayName: Tflint run
+            script: |
+              tflint  --init
+              tflint  --chdir .
+            workingDirectory: '$(dir)/dev'
+          displayName: Run Tflint
 
   - stage: Security
     displayName: Code Security
@@ -111,6 +111,9 @@ stages:
   
   - stage: TerraformPlan
     displayName: Infrastructure Planning
+    dependsOn:
+    - Quality
+    - Security
     jobs:
       - job: plan
         displayName: Infra Planning
@@ -141,7 +144,7 @@ stages:
       steps:
       - task: InfracostSetup@2
         inputs:
-          apiKey: '$(api-key)'
+          apiKey: '$(Infrcost-api-key)'
           version: '0.10.x'
           currency: 'INR'
         displayName: Infracost Setup
@@ -162,5 +165,7 @@ stages:
         inputs:
           targetType: 'inline'
           script: 'infracost breakdown --path $(dir)/dev'
+        env:
+          INFRACOST_API_KEY: $(Infrcost-api-key)
         displayName: Run Infracost
         
