@@ -50,7 +50,9 @@ stages:
 
   - stage: Quality
     displayName: Code Quality
-    dependsOn: TerraformValidate
+    dependsOn:
+    - TerraformValidate
+    - TerraformFmt
     jobs:
       - job: CodeQuality
         displayName: Code Quality
