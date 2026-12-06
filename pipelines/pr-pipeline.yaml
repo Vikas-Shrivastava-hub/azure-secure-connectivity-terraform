@@ -5,6 +5,8 @@ pr:
    include:
    - main
 variables:
+  variables:
+  - group: secure-connectivity-variable-group
   - name: dir
     value: $(System.DefaultWorkingDirectory)/environments
 stages:
@@ -67,23 +69,24 @@ stages:
             backendAzureRmContainerName: 'tfstates'
             backendAzureRmKey: 'pe.tfstate'
           displayName: Terraform init
-        - task: PowerShell@2
-          inputs:
-            targetType: 'inline'
-            script: |
-              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_windows_amd64.zip -OutFile tflint.zip
-              Expand-Archive tflint.zip -DestinationPath tflint
-              $env:Path +=
-              ";$(System.DefaultWorkingDirectory)/tflint"
-              tflint --version
-            workingDirectory: '$(dir)/dev'
-          displayName: Tflint Install
-        - task: PowerShell@2
-          inputs:
-            targetType: 'inline'
-            script: 'tflint  --chdir .'
-            workingDirectory: '$(dir)'
-          displayName: Tflint run
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: |
+            Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/latest/download/tflint_windows_amd64.zip -OutFile tflint.zip
+            Expand-Archive tflint.zip -DestinationPath tflint
+            $env:Path += ";$(System.DefaultWorkingDirectory)/tflint"
+            tflint --version
+          workingDirectory: '$(dir)/dev'
+        displayName: tflint Install
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: |
+            tflint  --init
+            tflint  --chdir .
+          workingDirectory: '$(dir)/dev'
+        displayName: Run Tflint
 
   - stage: Security
     displayName: Code Security
@@ -141,7 +144,7 @@ stages:
       steps:
       - task: InfracostSetup@2
         inputs:
-          apiKey: '$(api-key)'
+          apiKey: '$(Infracost-api-key)'
           version: '0.10.x'
           currency: 'INR'
         displayName: Infracost Setup
