@@ -63,7 +63,7 @@ stages:
           inputs:
             buildType: 'current'
             artifactName: 'terraform-plan'
-            targetPath: '$(Pipeline.Workspace)'
+            targetPath: '$(dir)/dev/'
           displayName: Download Terraform Plan
         - task: TerraformTask@5
           inputs:
