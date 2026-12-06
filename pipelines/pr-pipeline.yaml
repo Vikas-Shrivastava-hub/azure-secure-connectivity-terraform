@@ -165,5 +165,7 @@ stages:
         inputs:
           targetType: 'inline'
           script: 'infracost breakdown --path $(dir)/dev'
+        env:
+          INFRACOST_API_KEY: $(Infrcost-api-key)
         displayName: Run Infracost
         
