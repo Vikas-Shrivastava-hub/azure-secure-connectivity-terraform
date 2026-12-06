@@ -5,7 +5,6 @@ pr:
    include:
    - main
 variables:
-  variables:
   - group: secure-connectivity-variable-group
   - name: dir
     value: $(System.DefaultWorkingDirectory)/environments
@@ -69,24 +68,24 @@ stages:
             backendAzureRmContainerName: 'tfstates'
             backendAzureRmKey: 'pe.tfstate'
           displayName: Terraform init
-      - task: PowerShell@2
-        inputs:
-          targetType: 'inline'
-          script: |
-            Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/latest/download/tflint_windows_amd64.zip -OutFile tflint.zip
-            Expand-Archive tflint.zip -DestinationPath tflint
-            $env:Path += ";$(System.DefaultWorkingDirectory)/tflint"
-            tflint --version
-          workingDirectory: '$(dir)/dev'
-        displayName: tflint Install
-      - task: PowerShell@2
-        inputs:
-          targetType: 'inline'
-          script: |
-            tflint  --init
-            tflint  --chdir .
-          workingDirectory: '$(dir)/dev'
-        displayName: Run Tflint
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: |
+              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/latest/download/tflint_windows_amd64.zip -OutFile tflint.zip
+              Expand-Archive tflint.zip -DestinationPath tflint
+              $env:Path += ";$(System.DefaultWorkingDirectory)/tflint"
+              tflint --version
+            workingDirectory: '$(dir)/dev'
+          displayName: tflint Install
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: |
+              tflint  --init
+              tflint  --chdir .
+            workingDirectory: '$(dir)/dev'
+          displayName: Run Tflint
 
   - stage: Security
     displayName: Code Security
