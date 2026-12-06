@@ -1,0 +1,85 @@
+trigger:
+ branches:
+   include:
+     - main
+
+pr: none
+pool: devops-pool
+variables: 
+  - name: dir
+    value: $(System.DefaultWorkingDirectory)/environments
+
+stages:
+  - stage: TerraformPlan
+    displayName: Infrastructure Plan
+    jobs:
+    - job: plan
+      displayName: Terraform Plan
+      steps:
+      - task: TerraformTask@5
+        inputs:
+          provider: 'azurerm'
+          command: 'init'
+          workingDirectory: '$(dir)/dev'
+          backendServiceArm: 'secure-connectivity-sc'
+          backendAzureRmStorageAccountName: 'strmono'
+          backendAzureRmContainerName: 'tfstates'
+          backendAzureRmKey: 'pe.tfstate'
+        displayName: Init
+      - task: TerraformTask@5
+        inputs:
+          provider: 'azurerm'
+          command: 'plan'
+          commandOptions: '-out=tfplan'
+          workingDirectory: '$(dir)/dev'
+          environmentServiceNameAzureRM: 'secure-connectivity-sc'
+        displayName: Plan
+      - task: PublishPipelineArtifact@1
+        inputs:
+          targetPath: '$(dir)/dev/tfplan'
+          artifact: 'terraform-plan'
+          publishLocation: 'pipeline'
+        displayName: Publish Terraform Plan
+      
+  - stage: approval
+    displayName: Manual Approval
+    jobs:
+      - job: approval
+        displayName: manaul approval
+        pool: server
+        steps:
+        - task: ManualValidation@1
+          inputs:
+            notifyUsers: 'vikas'
+          displayName: approval
+
+  - stage: deployment
+    displayName: Infra Deployment
+    jobs:
+      - job: deploy
+        displayName: Infra Deployment
+        steps:
+        - task: DownloadPipelineArtifact@2
+          inputs:
+            buildType: 'current'
+            artifactName: 'terraform-apply'
+            targetPath: '$(Pipeline.Workspace)'
+          displayName: Download Terraform Plan
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(dir)/dev'
+            backendServiceArm: 'secure-connectivity-sc'
+            backendAzureRmStorageAccountName: 'strmono'
+            backendAzureRmContainerName: 'tfstates'
+            backendAzureRmKey: 'pe.tfstate'
+          displayName: Init
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'apply'
+            workingDirectory: '$(dir)/dev'
+            commandOptions: 'tfplan'
+            environmentServiceNameAzureRM: 'secure-connectivity-sc'
+          displayName: Terraform Apply

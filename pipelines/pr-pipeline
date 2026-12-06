@@ -1,0 +1,166 @@
+trigger: none
+pool: devops-pool
+pr:
+ branches:
+   include:
+   - main
+variables:
+  - name: dir
+    value: $(System.DefaultWorkingDirectory)/environments
+stages:
+  - stage: TerraformFmt
+    displayName: Terraform Code Format
+    dependsOn: []
+    jobs:
+    - job: fmt
+      displayName: Terraform Fmt
+      steps:
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: 'terraform fmt -check -recursive'
+          workingDirectory: '$(dir)/dev'
+        displayName: Terraform Fmt
+
+  - stage: TerraformValidate
+    displayName: Terraform Code Validation
+    dependsOn: []
+    jobs:
+    - job: validate
+      displayName: Terraform Validate
+      dependsOn: fmt
+      steps:
+      - task: TerraformTask@5
+        inputs:
+          provider: 'azurerm'
+          command: 'init'
+          workingDirectory: '$(dir)/dev'
+          commandOptions: '-backend=false'
+          backendServiceArm: 'secure-connectivity-sc'
+          backendAzureRmStorageAccountName: 'strmono'
+          backendAzureRmContainerName: 'tfstates'
+          backendAzureRmKey: 'pe.tfstate'
+        displayName: Terraform Init
+      - task: TerraformTask@5
+        inputs:
+          provider: 'azurerm'
+          command: 'validate'
+          workingDirectory: '$(dir)/dev'
+        displayName: Terraform Validate
+
+  - stage: Quality
+    displayName: Code Quality
+    dependsOn: TerraformValidate
+    jobs:
+      - job: CodeQuality
+        displayName: Code Quality
+        dependsOn: validate
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(dir)/dev'
+            commandOptions: '-backend=false'
+            backendServiceArm: 'secure-connectivity-sc'
+            backendAzureRmStorageAccountName: 'strmono'
+            backendAzureRmContainerName: 'tfstates'
+            backendAzureRmKey: 'pe.tfstate'
+          displayName: Terraform init
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: |
+              Invoke-WebRequest -Uri https://github.com/terraform-linters/tflint/releases/download/v0.66.0/tflint_windows_amd64.zip -OutFile tflint.zip
+              Expand-Archive tflint.zip -DestinationPath tflint
+              $env:Path +=
+              ";$(System.DefaultWorkingDirectory)/tflint"
+              tflint --version
+            workingDirectory: '$(dir)/dev'
+          displayName: Tflint Install
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: 'tflint  --chdir .'
+            workingDirectory: '$(dir)'
+          displayName: Tflint run
+
+  - stage: Security
+    displayName: Code Security
+    dependsOn: TerraformValidate
+    jobs:
+      - job: Tfsec
+        displayName: Code Security
+        steps:
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: |
+              Invoke-WebRequest -Uri https://github.com/aquasecurity/tfsec/releases/download/v1.28.14/tfsec-windows-amd64.exe -OutFile tfsec.exe
+              New-Item -ItemType Directory -Name tfsec
+              Move-Item tfsec.exe tfsec/tfsec.exe
+              $env:Path += ";$(System.DefaultWorkingDirectory)/tfsec"
+            workingDirectory: '$(dir)/dev'
+          displayName: Install Tfsec
+        - task: PowerShell@2
+          inputs:
+            targetType: 'inline'
+            script: 'tfsec .'
+            workingDirectory: '$(dir)/dev'
+          displayName: Tfsec Run
+  
+  - stage: TerraformPlan
+    displayName: Infrastructure Planning
+    jobs:
+      - job: plan
+        displayName: Infra Planning
+        steps:
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'init'
+            workingDirectory: '$(dir)/dev'
+            backendServiceArm: 'secure-connectivity-sc'
+            backendAzureRmStorageAccountName: 'strmono'
+            backendAzureRmContainerName: 'tfstates'
+            backendAzureRmKey: 'pe.tfstate'
+          displayName: Init
+        - task: TerraformTask@5
+          inputs:
+            provider: 'azurerm'
+            command: 'plan'
+            workingDirectory: '$(dir)/dev'
+            environmentServiceNameAzureRM: 'secure-connectivity-sc'
+          displayName: Terraform Plan
+
+  - stage: CostEstimation
+    displayName: Infrastructure Cost Estimation
+    jobs:
+    - job: cost
+      displayName: Cost Estimation
+      steps:
+      - task: InfracostSetup@2
+        inputs:
+          apiKey: '$(api-key)'
+          version: '0.10.x'
+          currency: 'INR'
+        displayName: Infracost Setup
+    - job: run
+      displayName: Infracost run
+      steps:
+      - task: TerraformTask@5
+        inputs:
+          provider: 'azurerm'
+          command: 'init'
+          workingDirectory: '$(dir)/dev'
+          backendServiceArm: 'secure-connectivity-sc'
+          backendAzureRmStorageAccountName: 'strmono'
+          backendAzureRmContainerName: 'tfstates'
+          backendAzureRmKey: 'pe.tfstate'
+        displayName: Init
+      - task: PowerShell@2
+        inputs:
+          targetType: 'inline'
+          script: 'infracost breakdown --path $(dir)/dev'
+        displayName: Run Infracost
+        
