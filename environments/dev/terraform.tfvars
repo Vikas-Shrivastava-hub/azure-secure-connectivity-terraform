@@ -7,6 +7,10 @@ rg = {
     name     = "rg-network-spoke-dev"
     location = "centralindia"
   }
+  rg3 = {
+    name     = "testing-rg"
+    location = "centralindia"
+  }
 }
 vnet = {
   hub_vnet = {
