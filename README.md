@@ -148,18 +148,12 @@ Separate Azure DevOps YAML pipelines are configured for Pull Request validation 
 
 The PR pipeline validates infrastructure changes before merging into the main branch.
 
-| Stage | Purpose |
-|---|---|
-| Terraform Fmt | Code formatting |
-| Terraform Validate | Configuration validation |
-| TFLint | Code quality |
-| tfsec | Security scanning |
-| Terraform Plan | Infrastructure planning |
-| Infracost | Cost estimation |
+![PR Pipeline Success](screenshots/pr_pipeline.png)
 
 ### Main Deployment Pipeline
 
 The main pipeline is configured to generate and publish a Terraform execution plan, followed by manual approval and deployment using the saved plan artifact.
+![Main Pipeline Success](screenshots/main_pipeline.png)
 
 ```mermaid
 flowchart TD
@@ -173,41 +167,45 @@ flowchart TD
     H --> I[Download Plan Artifact]
     I --> J[Terraform Apply]
 ```
-
 ---
 
 ## Validation and Testing
 
-The following scenarios were tested to validate network connectivity, DNS resolution and routing behaviour.
+Network connectivity, DNS resolution, routing and security configurations
+were validated from the workload VM.
 
 | Test Scenario | Observed Result |
 |---|---|
-| Google connectivity | Accessible |
-| YouTube connectivity | Connection failed |
-| Service Endpoint DNS resolution | Public IP |
-| Private Endpoint DNS resolution | Private IP |
-| VM effective routes | Separate routes for Firewall, SE and PE |
-| Private Endpoint connection | Approved |
+| Google connectivity | HTTP 200 - Accessible |
+| YouTube connectivity | Connection blocked as expected |
+| Service Endpoint DNS resolution | Public IP address |
+| Private Endpoint DNS resolution | Private IP address |
+| Internet routing | Via Azure Firewall |
+| Service Endpoint routing | Via VirtualNetworkServiceEndpoint |
+| Private Endpoint routing | Via InterfaceEndpoint |
 | Private Storage public network access | Disabled |
-| Service Endpoint network restrictions | Authorized subnet configured |
-
-### Firewall Validation
-
-<!-- Add firewall validation screenshot -->
-
-### Service Endpoint Validation
-
-<!-- Add Service Endpoint validation screenshots -->
-
-### Private Endpoint Validation
-
-<!-- Add Private Endpoint validation screenshots -->
+| Service Endpoint network access | Restricted to authorized subnet |
 
 ### Effective Route Validation
 
-<!-- Add effective routes screenshot -->
+Verified the effective routes of the workload VM:
 
-Testing focused on network connectivity and DNS resolution rather than authenticated Blob Storage data operations.
+- Default route (0.0.0.0/0) through Azure Firewall (10.0.1.4).
+- Service Endpoint routes through the Microsoft backbone.
+- Private Endpoint route (10.1.2.4/32) through InterfaceEndpoint.
+
+![VM Effective Routes](screenshots/vm-effective-routes.png)
+
+### Private Endpoint Connectivity
+
+Validated HTTPS connectivity to Azure Blob Storage through the
+Private Endpoint IP (10.1.2.4).
+
+The HTTP 409 response confirms service reachability through the
+private IP. Authenticated Blob Storage data operations were
+outside the scope of this validation.
+
+![Private Endpoint Connectivity](screenshots/private-endpoint-connectivity.png)
 
 ---
 
