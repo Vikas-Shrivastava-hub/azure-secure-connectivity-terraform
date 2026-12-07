@@ -4,6 +4,10 @@ pr:
  branches:
    include:
    - main
+ paths:
+    exclude:
+      - README.md
+      - screenshots/**
 variables:
   - group: secure-connectivity-variable-group
   - name: dir
